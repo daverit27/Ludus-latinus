@@ -1,0 +1,16 @@
+{
+  "name": "Lūdus Latīnus",
+  "short_name": "Lūdus",
+  "description": "A pocket Latin vocabulary game: flashcards, quizzes, matching, spelling and true-or-false.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f4fa3",
+  "theme_color": "#1f4fa3",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
