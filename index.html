@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .mos{background:var(--card);border-radius:18px;padding:14px;margin:-12px 0 16px;box-shadow:0 6px 20px rgba(10,20,50,.12);position:relative}
 .tiles{display:flex;flex-wrap:wrap;gap:3px}
 .t{width:15px;height:15px;border-radius:3px;border:1.5px solid var(--line)}
-.t.b1{background:#f6cdbf;border-color:#f6cdbf}.t.b2{background:#ee8d74;border-color:#ee8d74}.t.b3{background:var(--ver);border-color:var(--ver)}.t.b4{background:#f0c766;border-color:#f0c766}.t.b5{background:var(--och);border-color:#c98a12}
+.t.b1{background:#f6cdbf;border-color:#f6cdbf}.t.b2{background:var(--ver);border-color:var(--ver)}.t.b3{background:#f0c766;border-color:#f0c766}.t.b4{background:var(--och);border-color:var(--och)}.t.b5{background:#c98a12;border-color:#8f6008}
 .cap{font-size:13px;color:var(--mute);margin:10px 0 0}
 .big{display:block;width:100%;background:var(--ver);color:#fff;border-radius:16px;padding:16px;font-weight:800;font-size:18px;min-height:56px;box-shadow:0 4px 0 #a92d18}
 .big small{display:block;font-weight:600;font-size:13px;opacity:.9}
@@ -175,23 +175,29 @@ const LV=id=>L.find(l=>l.id===id);
 const KEY='ludus-latinus-v1';
 const fresh=()=>({v:1,xp:0,days:{},w:{},lv:{},log:[],snd:false,fcEn:false});
 let S=fresh();
-try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v===1)S=Object.assign(fresh(),j)}catch(e){}
+{let had=false;try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v===1){S=Object.assign(fresh(),j);had=true}}catch(e){}if(!had)S.m2=1}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function migrate(){if(S.m2)return;for(const k in S.w){const w=S.w[k];if(w.c>0){w.b=1;w.ld=ds(new Date(w.t||Date.now()))}else w.b=0}S.m2=1;save()}
 const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>ds(new Date());
+migrate();
 const ws=k=>S.w[k]||(S.w[k]={s:0,c:0,w:0,b:0,t:0,ty:[],el:0,le:0,m:0});
 const box=k=>(S.w[k]?S.w[k].b:0);
 const GOAL=60;
 function streak(){let n=0;const d=new Date();if(!S.days[ds(d)])d.setDate(d.getDate()-1);while(S.days[ds(d)]){n++;d.setDate(d.getDate()-1)}return n}
 function addXP(n){S.xp+=n;const d=today();S.days[d]=(S.days[d]||0)+n}
-function rec(o,ok,dir,typed){const w=ws(o.k);w.s++;w.t=Date.now();if(ok){w.c++;w.b=Math.min(5,w.b+1)}else{w.w++;w.b=Math.max(0,w.b-2);if(dir==='el')w.el++;if(dir==='le')w.le++;if(typed){w.ty.push(typed);w.ty=w.ty.slice(-4)}}}
+const IV=[0,1,2,4,7,14];
+const dnum=s=>{const[y,m,d]=s.split('-');return Math.round(new Date(+y,m-1,+d).getTime()/864e5)};
+function isDue(o){const w=S.w[o.k];if(!w||!w.s)return false;if(w.wd===today()||!w.b)return true;return !w.ld||dnum(today())-dnum(w.ld)>=IV[w.b]}
+const dueList=()=>ALL.filter(isDue);
+function rec(o,ok,dir,typed){const w=ws(o.k),d=today();w.s++;w.t=Date.now();if(ok){w.c++;w.wd=null;if(w.ld!==d){w.b=Math.min(5,w.b+1);w.ld=d}}else{w.w++;w.wd=d;w.b=Math.max(0,w.b-1);if(dir==='el')w.el++;if(dir==='le')w.le++;if(typed){w.ty.push(typed);w.ty=w.ty.slice(-4)}}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function wt(o){const w=S.w[o.k];if(!w)return 6;return 1+(5-w.b)*2+Math.min(w.w,4)*1.5}
 function pick(arr,n){const p=arr.slice(),out=[];while(out.length<n&&p.length){let r=Math.random()*p.reduce((a,o)=>a+wt(o),0),i=0;for(;i<p.length-1;i++){r-=wt(p[i]);if(r<=0)break}out.push(p.splice(i,1)[0])}return out}
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[?.!,…“”"'-]/g,'').replace(/\s+/g,' ').trim();
 const exact=s=>s.normalize('NFC').toLowerCase().replace(/[?.!,…“”"'-]/g,'').replace(/\s+/g,' ').trim();
-const mastered=items=>items.filter(o=>box(o.k)>=4).length;
+const mastered=items=>items.filter(o=>box(o.k)>=3).length;
 const starsTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const tiles=items=>items.map(o=>`<i class="t b${box(o.k)}" title="${esc(o.la)}"></i>`).join('');
 
@@ -205,12 +211,12 @@ let G=null,timer=null;
 /* ---------- HOME ---------- */
 function home(){
   clearInterval(timer);G=null;
-  const td=S.days[today()]||0,m=mastered(ALL);
+  const td=S.days[today()]||0,m=mastered(ALL),due=dueList().length;
   app.innerHTML=`<div class="top"><div class="wrap"><div class="brand"><h1>Lūdus Latīnus</h1><button class="chip" data-a="snd">${S.snd?'Sound on':'Sound off'}</button></div>
   <div class="stats"><div class="stat"><b>${S.xp}</b><span>XP</span></div><div class="stat"><b>${streak()}</b><span>day streak</span></div><div class="stat"><b>${m}/${ALL.length}</b><span>words mastered</span></div></div>
   <div class="goal">Today: ${td} / ${GOAL} XP ${td>=GOAL?'— goal reached, optimē!':''}<div class="bar"><i style="width:${Math.min(100,td/GOAL*100)}%"></i></div></div></div></div>
-  <div class="wrap"><div class="mos"><div class="tiles">${tiles(ALL)}</div><p class="cap">Every tile is a word. Tiles warm to red, then gold as you master them.</p></div>
-  <button class="big" data-a="review">Quick review<small>10 questions on the words you need most</small></button>
+  <div class="wrap"><div class="mos"><div class="tiles">${tiles(ALL)}</div><p class="cap">Every tile is a word. A tile warms up each <b>day</b> you get it right, and turns gold once you’ve got it right on 3 different days.</p></div>
+  <button class="big" data-a="review">${due?`Daily review · ${due} due`:'Quick review'}<small>${due?'Words ready for another go — this is what makes them stick':'Nothing due — 10 questions on your weakest words'}</small></button>
   <h2>Gradūs · Levels</h2>
   ${L.map(l=>{const st=(S.lv[l.id]||{}).st||0;return `<button class="lv" data-a="level" data-id="${l.id}"><div class="row"><h3>${l.t}</h3><span class="stars">${starsTxt(st)}</span></div><p>${l.s} · ${mastered(l.items)}/${l.items.length} mastered</p><div class="tiles">${tiles(l.items)}</div></button>`}).join('')}
   <button class="ghost" data-a="export">Export stats for Claude</button>
@@ -224,7 +230,7 @@ function level(id){
   ['match','Pārēs','Match the pairs against the clock',r.mt?`Best ${r.mt}s`:''],['spell','Scrībe','Type the Latin — spelling practice',r.sp!=null?`Best ${r.sp}/8`:'']];
   if(l.tfs.length)md.push(['tf','Vērum aut falsum','True or false? Read Latin, think in Latin',r.tf!=null?`Best ${r.tf}/${Math.min(10,l.tfs.length)}`:'']);
   app.innerHTML=`<div class="top"><div class="wrap"><button class="back" data-a="home">← Home</button><div class="brand"><h1>${l.t}</h1><span class="stars" style="font-size:20px">${starsTxt(r.st||0)}</span></div>
-  <p style="margin:6px 0 0;opacity:.9">${l.s} · ${mastered(l.items)}/${l.items.length} mastered</p></div></div>
+  <p style="margin:6px 0 0;opacity:.9">${l.s} · ${mastered(l.items)}/${l.items.length} mastered · ${l.items.filter(isDue).length} due</p></div></div>
   <div class="wrap"><div class="mos"><div class="tiles">${tiles(l.items)}</div></div>
   <div class="modes">${md.map((m,i)=>`<button class="mode${md.length%2&&i===md.length-1?' wide':''}" data-a="play" data-m="${m[0]}" data-id="${id}"><b class="la">${m[1]}</b><span>${m[2]}</span>${m[3]?`<em>${m[3]}</em>`:''}</button>`).join('')}</div>
   <details><summary>Word list (${l.items.length})</summary><ul class="wl">${l.items.map(o=>`<li><i class="t b${box(o.k)}"></i><span class="la">${esc(o.la)}</span><span>${esc(o.en)}</span></li>`).join('')}</ul></details></div>`;
@@ -237,7 +243,7 @@ function start(mode,id){
   let pool=l?l.items:ALL.filter(o=>S.w[o.k]);
   if(!l&&pool.length<6)pool=LV('salve').items.concat(LV('c1a').items);
   G={mode,id,pool,all:l?l.items:ALL,i:0,score:0,combo:0,xp:0,miss:[],t0:Date.now()};
-  if(mode==='quiz')G.q=pick(pool,Math.min(10,pool.length)).concat([]),G.n=G.q.length;
+  if(mode==='quiz'){if(!l){const d=shuf(dueList()).slice(0,10);G.q=d.concat(pick(pool.filter(o=>!d.includes(o)),10-d.length))}else G.q=pick(pool,Math.min(10,pool.length));G.n=G.q.length}
   if(mode==='flash'){G.q=pick(pool,Math.min(12,pool.length));G.n=G.q.length;G.again=new Set()}
   if(mode==='spell'){G.q=pick(pool,Math.min(8,pool.length));G.n=G.q.length}
   if(mode==='tf'){G.q=pick(l.tfs,Math.min(10,l.tfs.length));G.n=G.q.length}
@@ -248,7 +254,9 @@ const frame=(inner,extra='')=>`<div class="game"><div class="gtop"><button class
 function draw(){({quiz:dQuiz,flash:dFlash,spell:dSpell,tf:dTf,match:dMatch})[G.mode]()}
 
 function dQuiz(){
-  const o=G.q[G.i],dir=Math.random()<.5?'le':'el';G.dir=dir;G.lock=false;
+  const o=G.q[G.i],b=box(o.k);G.lock=false;
+  if(b>=3||(b===2&&Math.random()<.5))return dType('You know this one — type it in Latin.',G.combo>1?`×${G.combo}`:'');
+  const dir=b===0?'le':Math.random()<.5?'le':'el';G.dir=dir;
   let others=G.all.filter(x=>x.k!==o.k&&x.en!==o.en&&x.la!==o.la);if(others.length<3)others=ALL.filter(x=>x.k!==o.k&&x.en!==o.en&&x.la!==o.la);
   G.opts=shuf([o,...shuf(others).slice(0,3)]);
   app.innerHTML=frame(`<p class="ask">${dir==='le'?'What does this mean?':'How do you say this in Latin?'}</p><div class="pw ${dir==='le'?'la':''}">${esc(dir==='le'?o.la:o.en)}</div>
@@ -276,12 +284,13 @@ function ansFlash(ok){
   nextQ();
 }
 
-function dSpell(){
+function dSpell(){dType('Write this in Latin. Long marks (ā, ē…) are a bonus, not required.',`${G.score}/${G.n}`)}
+function dType(ask,extra){
   const o=G.q[G.i];G.lock=false;G.h=0;
-  app.innerHTML=frame(`<p class="ask">Write this in Latin. Long marks (ā, ē…) are a bonus, not required.</p><div class="pw">${esc(o.en)}</div>
+  app.innerHTML=frame(`<p class="ask">${ask}</p><div class="pw">${esc(o.en)}</div>
   <input class="inp la" id="sp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type the Latin…" enterkeyhint="done">
   <div class="hint" id="hint"></div>
-  <div class="row3"><button class="sm" data-a="hint">Hint</button><button class="sm" data-a="giveup">Show me</button><button class="go" data-a="check">Check</button></div><div class="fb" id="fb"></div>`,`${G.score}/${G.n}`);
+  <div class="row3"><button class="sm" data-a="hint">Hint</button><button class="sm" data-a="giveup">Show me</button><button class="go" data-a="check">Check</button></div><div class="fb" id="fb"></div>`,extra);
   const i=document.getElementById('sp');try{i.focus({preventScroll:true})}catch(e){}
 }
 function hintSpell(){const o=G.q[G.i];G.h=Math.min(G.h+1,o.la.length);document.getElementById('hint').textContent=[...o.la].map((c,i)=>i<G.h||c===' '?c:'_').join(' ')}
@@ -291,7 +300,7 @@ function checkSpell(give){
   if(!give&&a===b){ok=true;const g=G.h?6:12;G.xp+=g;fb.className='fb on good';fb.innerHTML=`<b>Perfect!</b> <span class="la">${esc(o.la)}</span> +${g} XP`}
   else if(!give&&norm(v)===norm(o.la)){ok=true;ws(o.k).m++;const g=G.h?4:8;G.xp+=g;fb.className='fb on good';fb.innerHTML=`<b>Right!</b> With its long marks: <b class="la">${esc(o.la)}</b> +${g} XP`}
   else{fb.className='fb on oops';fb.innerHTML=(give?'':`You wrote: <b>${esc(v)}</b><br>`)+`Correct: <b class="la">${esc(o.la)}</b>`;G.miss.push(o)}
-  if(ok)G.score++;rec(o,ok,'el',ok||give?'':v.trim());tone(ok);
+  if(ok)G.score++;if(G.mode==='quiz'){if(ok){G.combo++;G.xp+=Math.min(G.combo,5)}else G.combo=0}rec(o,ok,'el',ok||give?'':v.trim());tone(ok);
   fb.innerHTML+=`<button class="next" data-a="next">Next</button>`;
 }
 
@@ -342,9 +351,10 @@ function end(){
 function report(){
   const pct=(c,n)=>n?Math.round(c/n*100)+'%':'–',out=[];
   const days=Object.keys(S.days).filter(d=>S.days[d]>0).sort();
-  out.push('LŪDUS LATĪNUS — progress report for Claude',`Exported ${today()}`,`Total XP ${S.xp} · days practised ${days.length}${days.length?` (since ${days[0]})`:''} · current streak ${streak()} · rounds played ${S.log.length}`,`Words mastered ${mastered(ALL)}/${ALL.length}`,'','LEVELS');
+  out.push('LŪDUS LATĪNUS — progress report for Claude',`Exported ${today()}`,`Total XP ${S.xp} · days practised ${days.length}${days.length?` (since ${days[0]})`:''} · current streak ${streak()} · rounds played ${S.log.length}`,`Words mastered (right on 3+ different days) ${mastered(ALL)}/${ALL.length} · due for review now ${dueList().length}`,'','LEVELS');
   L.forEach(l=>{let c=0,w=0,seen=0;l.items.forEach(o=>{const x=S.w[o.k];if(x){seen++;c+=x.c;w+=x.w}});let tc=0,tw=0;l.tfs.forEach(o=>{const x=S.w[o.k];if(x){tc+=x.c;tw+=x.w}});const r=S.lv[l.id]||{};
     out.push(`- ${l.t}: seen ${seen}/${l.items.length} words, mastered ${mastered(l.items)}, accuracy ${pct(c,c+w)}`+(l.tfs.length?`, true/false ${pct(tc,tc+tw)}`:'')+(r.q!=null?`, best quiz ${r.q}/10`:'')+(r.sp!=null?`, best spelling ${r.sp}/8`:'')+(r.mt?`, best match ${r.mt}s`:'')+(seen?'':' (not started)'))});
+  const dueNow=dueList();if(dueNow.length)out.push('','DUE FOR REVIEW NOW',dueNow.map(o=>o.la).join(', '));
   const weak=ALL.map(o=>({o,x:S.w[o.k]})).filter(a=>a.x&&a.x.w>0).sort((a,b)=>(b.x.w/(b.x.s))-(a.x.w/(a.x.s))||b.x.w-a.x.w).slice(0,15);
   out.push('','WEAKEST WORDS (most missed first)');
   if(!weak.length)out.push('- none yet');
@@ -384,7 +394,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sp'){e.preventDefault();G.lock?nextQ():checkSpell(false)}});
 home();
-try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body></html>
